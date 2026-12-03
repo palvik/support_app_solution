@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Module 8: run records and evaluation batches are data, not code.
+runs/
+evals/results/
+
+# OS / IDE
+desktop.ini
+Thumbs.db
+.idea/

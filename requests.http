@@ -1,0 +1,79 @@
+# Repeatable requests for the VS Code REST Client extension (optional; Swagger works too).
+# Start the API first:  python -m uvicorn app.main:app --reload
+# Click "Send Request" above a request. "# @name" saves a response so later requests
+# can reuse its server-generated thread_id. Every message below also works with
+# MODEL_NAME=offline:demo.
+
+@base = http://127.0.0.1:8000
+
+### Liveness
+GET {{base}}/health
+
+### Start a conversation: the server returns a new thread_id
+# @name start
+POST {{base}}/chat
+Content-Type: application/json
+
+{"message": "Investigate customer C-1002's failed renewal. Do not change anything."}
+
+### Continue the same conversation (send "start" first)
+POST {{base}}/chat
+Content-Type: application/json
+
+{"message": "Is the API degraded right now?", "thread_id": "{{start.response.body.$.thread_id}}"}
+
+### Unknown thread -> 404 thread_not_found
+POST {{base}}/chat
+Content-Type: application/json
+
+{"message": "Hello?", "thread_id": "never-issued-by-this-server"}
+
+### Invalid request -> 422 invalid_request (the value is not echoed back)
+POST {{base}}/chat
+Content-Type: application/json
+
+{"message": "   "}
+
+### Propose a write -> 200 approval_required. Read pending_actions before deciding.
+# @name propose
+POST {{base}}/chat
+Content-Type: application/json
+
+{"message": "Update ticket T-901 with the note 'Customer confirmed the incident'. Do it now."}
+
+### Chat while the write is pending -> 409 approval_pending (the action stays pending)
+POST {{base}}/chat
+Content-Type: application/json
+
+{"message": "Why do you need approval?", "thread_id": "{{propose.response.body.$.thread_id}}"}
+
+### Approve -> the tool runs, then 200 completed
+POST {{base}}/threads/{{propose.response.body.$.thread_id}}/decisions
+Content-Type: application/json
+
+{"decisions": [{"type": "approve"}]}
+
+### Decide again on the same thread -> 409 no_pending_approval (no double write)
+POST {{base}}/threads/{{propose.response.body.$.thread_id}}/decisions
+Content-Type: application/json
+
+{"decisions": [{"type": "approve"}]}
+
+### Propose two writes at once -> one pause with two pending actions
+# @name two
+POST {{base}}/chat
+Content-Type: application/json
+
+{"message": "Update tickets T-901 and T-902 with the note 'Escalated to billing'."}
+
+### One decision for two actions -> 409 invalid_decisions (nothing changes; try again)
+POST {{base}}/threads/{{two.response.body.$.thread_id}}/decisions
+Content-Type: application/json
+
+{"decisions": [{"type": "approve"}]}
+
+### One decision per action, in order -> approve T-901, reject T-902
+POST {{base}}/threads/{{two.response.body.$.thread_id}}/decisions
+Content-Type: application/json
+
+{"decisions": [{"type": "approve"}, {"type": "reject", "message": "Wait for billing to confirm."}]}
