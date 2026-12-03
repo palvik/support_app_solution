@@ -1,0 +1,21 @@
+name: Support_App_CICD
+on:
+  push:
+    branches: [main]
+jobs:
+  test-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download code
+        uses: action/checkout@v6
+
+      - name: Install Python
+        uses: actions/setup-python
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install -r requirenments.txt
+
+      - name: Run tests
+        run: python -m pytest -q
